@@ -217,7 +217,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
           mkdir -p "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
           ditto -x -k "$GLSLANG_ARCHIVE" "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
-          GLSLANG_VALIDATOR=$(find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -type f -name glslangValidator | head -n 1)
+          GLSLANG_VALIDATOR=$(find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -name glslangValidator | head -n 1)
           if [ -z "$GLSLANG_VALIDATOR" ] || [ ! -x "$GLSLANG_VALIDATOR" ]; then
             echo "glslangValidator missing or not executable after extraction" >&2
             find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -maxdepth 5 -type f >&2
