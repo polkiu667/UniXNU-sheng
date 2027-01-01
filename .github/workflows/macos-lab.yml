@@ -37,6 +37,11 @@ on:
         description: macOS Data size in GiB; must fit inside the 128GB sheng userdata (80 recommended)
         type: string
         default: "80"
+      runner_label:
+        description: GitHub-hosted macOS runner label
+        type: choice
+        options: ["macos-26", "macos-15-intel"]
+        default: "macos-26"
 
 permissions:
   contents: read
@@ -55,7 +60,7 @@ jobs:
 
   images:
     if: ${{ !inputs.export_build_inputs }}
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner_label }}
     timeout-minutes: 360
     env:
       UNIXNU_IPSW_JOBS: 16
