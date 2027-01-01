@@ -1,0 +1,31 @@
+name: runner-probe
+on:
+  workflow_dispatch:
+jobs:
+  macos-26-arm64:
+    runs-on: macos-26-arm64
+    steps:
+      - run: |
+          echo "RUNNER_LABEL=macos-26-arm64"
+          uname -m
+          sw_vers
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app
+  macos-15:
+    runs-on: macos-15
+    steps:
+      - run: |
+          echo "RUNNER_LABEL=macos-15"
+          uname -m
+          sw_vers
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app
+  macos-15-intel:
+    runs-on: macos-15-intel
+    steps:
+      - run: |
+          echo "RUNNER_LABEL=macos-15-intel"
+          uname -m
+          sw_vers
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app
