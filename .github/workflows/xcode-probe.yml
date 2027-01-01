@@ -1,0 +1,35 @@
+name: xcode-probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_label:
+        description: runner label to inspect
+        type: choice
+        options: ["macos-15", "macos-26"]
+        default: "macos-15"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: 10
+    steps:
+      - name: Inspect runner and Xcode
+        run: |
+          uname -m
+          sw_vers
+          sysctl -n hw.ncpu
+          echo "=== installed Xcode ==="
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          echo "=== xcodebuild ==="
+          xcodebuild -version || true
+          echo "=== sdks ==="
+          xcrun --sdk iphoneos --show-sdk-version || true
+          xcrun --sdk macosx --show-sdk-version || true
+          echo "=== python ==="
+          python3 -V || true
+          echo "=== brew ==="
+          brew --version | head -1 || true
