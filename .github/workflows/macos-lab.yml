@@ -389,7 +389,7 @@ jobs:
           name: sheng-macos-27-${{ inputs.page_size }}
           path: artifacts/
           compression-level: 0
-          retention-days: 1
+          retention-days: 3
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -400,7 +400,7 @@ jobs:
             UniXNU/out/sheng/*/*/tree/build/native-metal/*.log
             UniXNU/out/sheng/*/*/tree/build/sheng-source-storage/*.log
             UniXNU/out/sheng/*/*/tree/build/sheng-source-storage/*.command.json
-          retention-days: 1
+          retention-days: 3
 
       - name: Save build inputs
         if: always() && steps.build-images.outcome == 'success' && steps.build-cache.outputs.cache-hit != 'true'
