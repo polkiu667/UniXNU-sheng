@@ -208,6 +208,27 @@ jobs:
       - name: Install build tools
         run: |
           brew install dtc mtools bison blacktop/tap/ipsw
+          # Khronos publishes a signed/checksummed universal glslang build; avoid source compilation on Intel macOS.
+          GLSLANG_VERSION=16.7.0
+          GLSLANG_ARCHIVE="$RUNNER_TEMP/glslang-$GLSLANG_VERSION.zip"
+          curl -fL --retry 5 --retry-delay 5 -o "$GLSLANG_ARCHIVE" \
+            "https://github.com/KhronosGroup/glslang/releases/download/$GLSLANG_VERSION/glslang-$GLSLANG_VERSION-macos-universal-release.zip"
+          echo "3836a71b3061ae97774564322bf02076d09aa1442cfad8ca304e50c31380ecfd  $GLSLANG_ARCHIVE" | shasum -a 256 -c -
+          rm -rf "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
+          mkdir -p "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
+          ditto -x -k "$GLSLANG_ARCHIVE" "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
+          GLSLANG_VALIDATOR=$(find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -type f -name glslangValidator | head -n 1)
+          if [ -z "$GLSLANG_VALIDATOR" ] || [ ! -x "$GLSLANG_VALIDATOR" ]; then
+            echo "glslangValidator missing or not executable after extraction" >&2
+            find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -maxdepth 5 -type f >&2
+            exit 1
+          fi
+          GLSLANG_BIN=$(dirname "$GLSLANG_VALIDATOR")
+          GLSLANG_LIB=$(find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -type d -name lib | head -n 1 || true)
+          echo "$GLSLANG_BIN" >> "$GITHUB_PATH"
+          if [ -n "$GLSLANG_LIB" ]; then echo "DYLD_FALLBACK_LIBRARY_PATH=$GLSLANG_LIB" >> "$GITHUB_ENV"; fi
+          "$GLSLANG_VALIDATOR" --version
+          otool -L "$GLSLANG_VALIDATOR"
           LLVM_PREFIX=$(brew --prefix llvm@18)
           LLD_PREFIX=$(brew --prefix llvm@18)
           BISON_PREFIX=$(brew --prefix bison)
