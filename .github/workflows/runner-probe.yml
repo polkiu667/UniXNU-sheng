@@ -2,16 +2,18 @@ name: runner-probe
 on:
   workflow_dispatch:
 jobs:
-  tools-intel:
+  llvm-intel:
     runs-on: macos-15-intel
     steps:
       - run: |
-          uname -m
-          sw_vers
-          xcodebuild -version
-          echo '=== commands ==='
-          for t in clang llvm-rc llvm-nm llvm-objcopy llvm-lib lld-link brew cmake ninja bison dtc mformat pkgconf rustup unifdef zstd openssl ipsw glslangValidator; do printf '%s: ' "$t"; command -v "$t" || true; done
-          echo '=== brew formulae ==='
-          brew list --formula | sort | tr '\n' ' '; echo
-          echo '=== llvm/lld prefixes ==='
-          ls -d /usr/local/opt/llvm* /usr/local/opt/lld* /opt/homebrew/opt/llvm* /opt/homebrew/opt/lld* 2>/dev/null || true
+          echo '=== LLVM opt binaries ==='
+          for d in /usr/local/opt/llvm@22 /usr/local/opt/llvm@18; do
+            echo "--- $d/bin ---"
+            ls "$d/bin" 2>/dev/null | grep -E '^(clang|llvm-rc|llvm-nm|llvm-objcopy|llvm-lib|lld|lld-link|ld64\.lld|ld\.lld|llvm-ar|llvm-as|llvm-readobj)$' || true
+          done
+          echo '=== find lld-link/llvm-rc ==='
+          find /usr/local/Cellar /usr/local/opt -maxdepth 5 \( -name lld-link -o -name llvm-rc -o -name llvm-lib \) 2>/dev/null | head -20
+          echo '=== miscellaneous commands ==='
+          for t in go git make dsymutil ditto hdiutil xcrun xcodebuild; do printf '%s: ' "$t"; command -v "$t" || true; done
+          echo '=== versions ==='
+          brew list --versions llvm@22 llvm@18 lld dtc mtools ipsw glslang rustup 2>&1 || true
