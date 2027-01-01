@@ -2,30 +2,16 @@ name: runner-probe
 on:
   workflow_dispatch:
 jobs:
-  macos-26-arm64:
-    runs-on: macos-26-arm64
-    steps:
-      - run: |
-          echo "RUNNER_LABEL=macos-26-arm64"
-          uname -m
-          sw_vers
-          xcodebuild -version
-          ls -d /Applications/Xcode*.app
-  macos-15:
-    runs-on: macos-15
-    steps:
-      - run: |
-          echo "RUNNER_LABEL=macos-15"
-          uname -m
-          sw_vers
-          xcodebuild -version
-          ls -d /Applications/Xcode*.app
-  macos-15-intel:
+  tools-intel:
     runs-on: macos-15-intel
     steps:
       - run: |
-          echo "RUNNER_LABEL=macos-15-intel"
           uname -m
           sw_vers
           xcodebuild -version
-          ls -d /Applications/Xcode*.app
+          echo '=== commands ==='
+          for t in clang llvm-rc llvm-nm llvm-objcopy llvm-lib lld-link brew cmake ninja bison dtc mformat pkgconf rustup unifdef zstd openssl ipsw glslangValidator; do printf '%s: ' "$t"; command -v "$t" || true; done
+          echo '=== brew formulae ==='
+          brew list --formula | sort | tr '\n' ' '; echo
+          echo '=== llvm/lld prefixes ==='
+          ls -d /usr/local/opt/llvm* /usr/local/opt/lld* /opt/homebrew/opt/llvm* /opt/homebrew/opt/lld* 2>/dev/null || true
