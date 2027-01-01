@@ -37,6 +37,10 @@ on:
         description: macOS Data size in GiB; must fit inside the 128GB sheng userdata (80 recommended)
         type: string
         default: "80"
+      userdata_last_lba:
+        description: Override board.toml userdata last_lba (128GB sheng SKU = 30669818; empty keeps the board value)
+        type: string
+        default: ""
       runner_label:
         description: GitHub-hosted macOS runner label
         type: choice
@@ -207,9 +211,30 @@ jobs:
 
       - name: Install build tools
         run: |
-          brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup unifdef openssl@3 zstd blacktop/tap/ipsw glslang
-          LLVM_PREFIX=$(brew --prefix llvm)
-          LLD_PREFIX=$(brew --prefix lld)
+          brew install dtc mtools bison blacktop/tap/ipsw
+          # Khronos publishes a signed/checksummed universal glslang build; avoid source compilation on Intel macOS.
+          GLSLANG_VERSION=16.7.0
+          GLSLANG_ARCHIVE="$RUNNER_TEMP/glslang-$GLSLANG_VERSION.zip"
+          curl -fL --retry 5 --retry-delay 5 -o "$GLSLANG_ARCHIVE" \
+            "https://github.com/KhronosGroup/glslang/releases/download/$GLSLANG_VERSION/glslang-$GLSLANG_VERSION-macos-universal-release.zip"
+          echo "3836a71b3061ae97774564322bf02076d09aa1442cfad8ca304e50c31380ecfd  $GLSLANG_ARCHIVE" | shasum -a 256 -c -
+          rm -rf "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
+          mkdir -p "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
+          ditto -x -k "$GLSLANG_ARCHIVE" "$RUNNER_TEMP/glslang-$GLSLANG_VERSION"
+          GLSLANG_VALIDATOR=$(find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -name glslangValidator | head -n 1)
+          if [ -z "$GLSLANG_VALIDATOR" ] || [ ! -x "$GLSLANG_VALIDATOR" ]; then
+            echo "glslangValidator missing or not executable after extraction" >&2
+            find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -maxdepth 5 -type f >&2
+            exit 1
+          fi
+          GLSLANG_BIN=$(dirname "$GLSLANG_VALIDATOR")
+          GLSLANG_LIB=$(find "$RUNNER_TEMP/glslang-$GLSLANG_VERSION" -type d -name lib | head -n 1 || true)
+          echo "$GLSLANG_BIN" >> "$GITHUB_PATH"
+          if [ -n "$GLSLANG_LIB" ]; then echo "DYLD_FALLBACK_LIBRARY_PATH=$GLSLANG_LIB" >> "$GITHUB_ENV"; fi
+          "$GLSLANG_VALIDATOR" --version
+          otool -L "$GLSLANG_VALIDATOR"
+          LLVM_PREFIX=$(brew --prefix llvm@18)
+          LLD_PREFIX=$(brew --prefix llvm@18)
           BISON_PREFIX=$(brew --prefix bison)
           # Keep Homebrew llvm OFF PATH so Xcode clang compiles XNU/macOS cleanly.
           {
@@ -270,6 +295,39 @@ jobs:
             ${{ steps.refs.outputs.work_dir }}/tree/.cache/fakeroot
             ${{ steps.refs.outputs.work_dir }}/tree/build/xnu
 
+      - name: Apply device geometry and Data size
+        working-directory: device
+        env:
+          DATA_GIB: ${{ inputs.data_size_gib }}
+          LAST_LBA: ${{ inputs.userdata_last_lba }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          path = pathlib.Path('board.toml')
+          text = path.read_text()
+          data_gib = os.environ.get('DATA_GIB', '').strip()
+          n_data = 0
+          if data_gib:
+              assert data_gib.isdigit() and int(data_gib) > 0, data_gib
+              text, n_data = re.subn(r'(?m)^(\s*"?data_gib"?\s*=\s*)\d+', lambda m: m.group(1) + data_gib, text)
+              assert n_data >= 1, 'data_gib not found in board.toml'
+          last_lba = os.environ.get('LAST_LBA', '').strip()
+          n_lba = 0
+          if last_lba:
+              assert last_lba.isdigit() and int(last_lba) > 0, last_lba
+              text, n_lba = re.subn(r'(?m)^(\s*"last_lba"\s*=\s*)\d+', lambda m: m.group(1) + last_lba, text)
+              assert n_lba == 1, 'expected one last_lba, patched %d' % n_lba
+          path.write_text(text)
+          for line in text.splitlines():
+              if 'first_lba' in line or 'last_lba' in line or 'data_gib' in line:
+                  print('board.toml:', line.strip())
+          first = int(re.search(r'(?m)^\s*"first_lba"\s*=\s*(\d+)', text).group(1))
+          last = int(re.search(r'(?m)^\s*"last_lba"\s*=\s*(\d+)', text).group(1))
+          m = re.search(r'(?m)^\s*"lba_bytes"\s*=\s*(\d+)', text)
+          sector = int(m.group(1)) if m else 4096
+          capacity = (last - first + 1) * sector
+          print('patched data_gib=%d last_lba=%d capacity=%d bytes (%.2f GiB)' % (n_data, n_lba, capacity, capacity / 2**30))
+          PY
       - name: Prepare installation
         working-directory: UniXNU
         env:
@@ -331,7 +389,7 @@ jobs:
           name: sheng-macos-27-${{ inputs.page_size }}
           path: artifacts/
           compression-level: 0
-          retention-days: 1
+          retention-days: 3
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -342,7 +400,7 @@ jobs:
             UniXNU/out/sheng/*/*/tree/build/native-metal/*.log
             UniXNU/out/sheng/*/*/tree/build/sheng-source-storage/*.log
             UniXNU/out/sheng/*/*/tree/build/sheng-source-storage/*.command.json
-          retention-days: 1
+          retention-days: 3
 
       - name: Save build inputs
         if: always() && steps.build-images.outcome == 'success' && steps.build-cache.outputs.cache-hit != 'true'
