@@ -1,4 +1,4 @@
-name: sheng macOS lab
+﻿name: sheng macOS lab
 
 on:
   workflow_dispatch:
@@ -40,7 +40,7 @@ on:
       runner_label:
         description: GitHub-hosted macOS runner label
         type: choice
-        options: ["macos-26", "macos-15-intel"]
+        options: ["macos-26", "macos-15", "macos-15-intel"]
         default: "macos-26"
 
 permissions:
@@ -367,3 +367,4 @@ jobs:
             ${{ steps.refs.outputs.work_dir }}/tree/.cache/xnu-work
             ${{ steps.refs.outputs.work_dir }}/tree/.cache/fakeroot
             ${{ steps.refs.outputs.work_dir }}/tree/build/xnu
+
